@@ -249,7 +249,10 @@ Widget {
                               Machine.setRefresh(self.rates[(i + 1) % self.rates.length].id);
                           } },
                         { label: "GPU",
-                          value: ({ hybrid: "HYBRID", integrated: "INTEGRATED", ultimate: "ULTIMATE" })[Machine.gpu] ?? "NONE",
+                          value: Machine.gpuSwitched ? "LOG OUT"
+                              : ({ hybrid: "HYBRID", integrated: "INTEGRATED", ultimate: "ULTIMATE" })[Machine.gpu] ?? "NONE",
+                          // (pointed at: where a click switches it to)
+                          hint: Machine.gpu === "hybrid" ? "» INTEGRATED" : Machine.gpu === "integrated" ? "» HYBRID" : "",
                           act: Machine.gpu === "hybrid" || Machine.gpu === "integrated" ? () => Machine.toggleGpu() : null },
                         { label: "COLOUR", value: Machine.colourName.toUpperCase(), act: null }
                     ]
@@ -271,7 +274,7 @@ Widget {
                         }
                         Lcd {
                             x: 206; width: 186; elide: Text.ElideRight
-                            text: row.modelData.value; font.pixelSize: 34
+                            text: row.lit && row.modelData.hint ? row.modelData.hint : row.modelData.value; font.pixelSize: 34
                             color: row.lit ? self.glass : self.lcdInk
                         }
                         MouseArea {

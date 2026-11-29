@@ -76,6 +76,10 @@ Singleton {
     // ---- graphics mode (a switch is finished by logging out and in)
     property string gpu: "none"
     function readGpu(): void { if (!gpuReader.running) gpuReader.running = true; }
+    // the mode this session started in: a switch away from it takes effect at
+    // the next log-in (the deck says so); switched back, nothing to do
+    property string gpuAtStart: ""
+    readonly property bool gpuSwitched: gpuAtStart !== "" && gpu !== gpuAtStart
     function toggleGpu(): void {
         Quickshell.execDetached(["ultra-gpu", "toggle"]);
         gpuSoon.restart();
@@ -83,7 +87,12 @@ Singleton {
     Process {
         id: gpuReader
         command: ["ultra-gpu"]
-        stdout: StdioCollector { onStreamFinished: { const v = text.trim(); if (v !== "") root.gpu = v; } }
+        stdout: StdioCollector { onStreamFinished: {
+            const v = text.trim();
+            if (v === "") return;
+            root.gpu = v;
+            if (root.gpuAtStart === "") root.gpuAtStart = v;
+        } }
     }
     Timer { id: gpuSoon; interval: 2500; onTriggered: root.readGpu() }
 
