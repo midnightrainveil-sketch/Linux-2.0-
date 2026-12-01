@@ -24,7 +24,7 @@ Super + W          CLOCK
     Time, date, an alarm and a timer; they ring even with the clock put away. Also: click the taskbar's time.
 
 Super + S          CONTROL DECK
-    Wi-Fi and Bluetooth (each opens its own list), power mode, refresh rate, lock time, volume and brightness faders, battery. On its screen, click a row to change it: GPU switches Integrated / Hybrid (or press G; it says LOG OUT, and the switch is finished at your next log-in). Also: click the taskbar's Wi-Fi, volume or battery.
+    Wi-Fi and Bluetooth (each opens its own list; in the Wi-Fi list, F or a click on SAVED forgets a saved network, asked twice; a saved one whose key has changed asks for the new key), power mode, refresh rate, lock time, volume and brightness faders, battery. On its screen, click a row to change it: GPU switches Integrated / Hybrid (or press G; it says LOG OUT, and the switch is finished at your next log-in). Also: click the taskbar's Wi-Fi, volume or battery.
 
 Super + Shift + Esc   POWER
     Lock, log out, sleep, restart, shut down: turn the roller (wheel or arrows), Enter. Also: the power button, or the Arch logo on the taskbar.

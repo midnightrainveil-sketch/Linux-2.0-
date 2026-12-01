@@ -10,6 +10,8 @@ import qs.services
 //   choosing   Up / Down, the wheel, or the pointer; a line lights up (inverted)
 //   Enter      or a click: join it (a saved one at once, an open one at once,
 //              a locked new one asks for its key here); the one joined: leave it
+//   F, Delete  forget a saved network (twice: the first asks); or point at
+//              its SAVED / ON and click FORGET, then SURE?
 //   S          look again for networks (SCAN)
 //   Esc        back to the deck (typing a key: stop typing)
 //
@@ -83,10 +85,12 @@ Widget {
     onOpened: refresh(true)
 
     // ---- joining and leaving
+    property string upFor: ""             // a saved network being joined (its key may be wrong)
     function act(n: var): void {
         if (!n || busy) return;
+        forgetting = "";
         if (n.active) { run(["nmcli", "connection", "down", "id", n.ssid], "LEAVING " + n.ssid); return; }
-        if (n.known) { run(["nmcli", "connection", "up", "id", n.ssid], "JOINING " + n.ssid); return; }
+        if (n.known) { upFor = n.secure ? n.ssid : ""; run(["nmcli", "connection", "up", "id", n.ssid], "JOINING " + n.ssid); return; }
         if (!n.secure) { run(["nmcli", "device", "wifi", "connect", n.ssid], "JOINING " + n.ssid); return; }
         asking = n.ssid;
         key.text = "";
@@ -96,11 +100,25 @@ Widget {
         if (asking === "" || key.text === "") return;
         const ssid = asking;
         asking = "";
-        run(["nmcli", "device", "wifi", "connect", ssid, "password", key.text], "JOINING " + ssid);
+        // (a saved one with a wrong key: its old settings go first, so the
+        // new key is the one kept)
+        run(["sh", "-c", "nmcli connection delete id \"$1\" >/dev/null 2>&1; exec nmcli device wifi connect \"$1\" password \"$2\"",
+             "join", ssid, key.text], "JOINING " + ssid);
         key.text = "";
         self.forceActiveFocus();
     }
+    // ---- forgetting a saved network: asked once, done the second time
+    property string forgetting: ""        // armed for this one
+    function forget(n: var): void {
+        if (!n || !n.known || busy) return;
+        if (forgetting !== n.ssid) { forgetting = n.ssid; status = "AGAIN TO FORGET " + n.ssid.toUpperCase(); disarm.restart(); return; }
+        forgetting = "";
+        run(["nmcli", "connection", "delete", "id", n.ssid], "FORGETTING " + n.ssid);
+    }
+    Timer { id: disarm; interval: 4000; onTriggered: { if (self.forgetting !== "") { self.forgetting = ""; self.status = ""; } } }
+    property string doing: ""             // JOINING, LEAVING, FORGETTING
     function run(cmd: var, what: string): void {
+        doing = what.split(" ")[0];
         busy = true;
         status = what.toUpperCase() + "…";
         doer.command = cmd;
@@ -112,9 +130,14 @@ Widget {
         stderr: StdioCollector { id: doerErr }
         onExited: (code, st) => {
             self.busy = false;
-            self.status = code === 0 ? "DONE"
-                : /secrets|password|802-1x/i.test(doerErr.text) ? "WRONG KEY"
-                : "COULD NOT JOIN";
+            const wrongKey = code !== 0 && /secrets|password|802-1x/i.test(doerErr.text);
+            self.status = code === 0 ? (self.doing === "FORGETTING" ? "FORGOTTEN" : "DONE")
+                : self.doing === "FORGETTING" ? "COULD NOT FORGET"
+                : self.doing === "LEAVING" ? "COULD NOT LEAVE"
+                : wrongKey ? "WRONG KEY" : "COULD NOT JOIN";
+            // a saved network whose key no longer works: ask for it again
+            if (wrongKey && self.upFor !== "") { self.asking = self.upFor; key.text = ""; key.forceActiveFocus(); }
+            self.upFor = "";
             clearStatus.restart();
             self.refresh(false);
         }
@@ -133,6 +156,7 @@ Widget {
         case Qt.Key_Down: case Qt.Key_J: sel = Math.min(networks.length - 1, sel + 1); break;
         case Qt.Key_Return: case Qt.Key_Enter: act(networks[sel]); break;
         case Qt.Key_S: refresh(true); break;
+        case Qt.Key_F: case Qt.Key_Delete: forget(networks[sel]); break;
         default: return;
         }
         e.accepted = true;
@@ -240,18 +264,41 @@ Widget {
                     Rectangle { y: 0; x: 3; width: 12; height: 12; radius: 6; color: "transparent"; border.width: 2.5; border.color: line.lit ? self.glass : self.ink }
                     Rectangle { y: 8; width: 18; height: 14; color: line.lit ? self.glass : self.ink }
                 }
-                Ink {
-                    anchors.right: parent.right; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter
-                    font.pixelSize: 28
-                    text: line.modelData.active ? "ON" : line.modelData.known ? "SAVED" : ""
-                    color: line.lit ? self.glass : self.ink
-                }
                 MouseArea {
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
                     onEntered: self.sel = line.index
                     onClicked: self.act(line.modelData)
+                }
+                // SAVED / ON; pointed at, a saved one's FORGET (SURE? to confirm)
+                Item {
+                    id: tag
+                    readonly property bool armed: self.forgetting === line.modelData.ssid
+                    readonly property bool offer: line.modelData.known && (forgetArea.containsMouse || armed)
+                    anchors.right: parent.right; anchors.rightMargin: 4; anchors.verticalCenter: parent.verticalCenter
+                    width: tagText.width + 14; height: 36
+                    Rectangle {
+                        anchors.fill: parent; color: "transparent"
+                        border.width: tag.offer ? 2 : 0; border.color: line.lit ? self.glass : self.ink
+                    }
+                    Ink {
+                        id: tagText
+                        anchors.centerIn: parent
+                        font.pixelSize: 28
+                        text: tag.armed ? "SURE?" : tag.offer ? "FORGET"
+                            : line.modelData.active ? "ON" : line.modelData.known ? "SAVED" : ""
+                        color: line.lit ? self.glass : self.ink
+                    }
+                    MouseArea {
+                        id: forgetArea
+                        anchors.fill: parent
+                        enabled: line.modelData.known
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onEntered: self.sel = line.index
+                        onClicked: self.forget(line.modelData)
+                    }
                 }
             }
             Ink {
@@ -291,7 +338,7 @@ Widget {
         Rectangle { y: parent.height - 38; width: parent.width; height: 2.5; color: self.ink }
         Ink {
             y: parent.height - 32; font.pixelSize: 26
-            text: "ENTER JOIN · S SCAN · ESC BACK"
+            text: "ENTER JOIN · F FORGET · S SCAN · ESC BACK"
         }
     }
 }
