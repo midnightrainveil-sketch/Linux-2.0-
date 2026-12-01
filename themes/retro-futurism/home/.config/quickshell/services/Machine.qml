@@ -75,14 +75,24 @@ Singleton {
 
     // ---- graphics mode (a switch is finished by logging out and in)
     property string gpu: "none"
-    function readGpu(): void { if (!gpuReader.running) gpuReader.running = true; }
+    function readGpu(): void { if (!gpuReader.running) gpuReader.running = true; if (!pendingReader.running) pendingReader.running = true; }
+    // a switch to Integrated waiting for the next restart (the session held the dGPU)
+    property bool gpuPending: false
+    Process {
+        id: pendingReader
+        command: ["ultra-gpu", "pending"]
+        stdout: StdioCollector { onStreamFinished: root.gpuPending = text.trim() === "integrated" }
+    }
     // the mode this session started in: a switch away from it takes effect at
     // the next log-in (the deck says so); switched back, nothing to do
     property string gpuAtStart: ""
     readonly property bool gpuSwitched: gpuAtStart !== "" && gpu !== gpuAtStart
-    function toggleGpu(): void {
-        Quickshell.execDetached(["ultra-gpu", "toggle"]);
-        gpuSoon.restart();
+    // (read again once it is done: it waits for the password window)
+    function toggleGpu(): void { if (!gpuSwitcher.running) gpuSwitcher.running = true; }
+    Process {
+        id: gpuSwitcher
+        command: ["ultra-gpu", "toggle"]
+        onExited: root.readGpu()
     }
     Process {
         id: gpuReader
@@ -94,7 +104,6 @@ Singleton {
             if (root.gpuAtStart === "") root.gpuAtStart = v;
         } }
     }
-    Timer { id: gpuSoon; interval: 2500; onTriggered: root.readGpu() }
 
     Component.onCompleted: { readColour(); readGpu(); }
 }

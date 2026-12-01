@@ -97,7 +97,10 @@ only what you choose: the control deck's GPU row, or `ultra-gpu set hybrid`
 window). ROG Control's GPU page cannot switch to Hybrid on this machine:
 asusd holds the switch back until shutdown ("queueing ... for delayed
 apply") and then drops it when ROG Control also sets the MUX it already has
-("clearing any deferred queue"). The service notes the mode as the
+("clearing any deferred queue"). Back to Integrated: once in Hybrid, the
+session itself (Hyprland, its helpers) takes the dGPU up, so it cannot be
+switched off under it; the switch is then kept for the next start (the
+deck says AT RESTART; a click calls it off). The service notes the mode as the
 machine shuts down, so a switch to Hybrid made in a session is kept through
 the restart that finishes it; the boot after that is Integrated again. To start
 every boot in Hybrid instead: `ultra-gpu default hybrid`

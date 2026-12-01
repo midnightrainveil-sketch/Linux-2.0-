@@ -249,10 +249,12 @@ Widget {
                               Machine.setRefresh(self.rates[(i + 1) % self.rates.length].id);
                           } },
                         { label: "GPU",
-                          value: Machine.gpuSwitched ? "LOG OUT"
+                          value: Machine.gpuPending ? "AT RESTART"
+                              : Machine.gpuSwitched ? "LOG OUT"
                               : ({ hybrid: "HYBRID", integrated: "INTEGRATED", ultimate: "ULTIMATE" })[Machine.gpu] ?? "NONE",
-                          // (pointed at: where a click switches it to)
-                          hint: Machine.gpu === "hybrid" ? "» INTEGRATED" : Machine.gpu === "integrated" ? "» HYBRID" : "",
+                          // (pointed at: where a click switches it to; waiting for a restart: calling it off)
+                          hint: Machine.gpuPending ? "» KEEP HYBRID"
+                              : Machine.gpu === "hybrid" ? "» INTEGRATED" : Machine.gpu === "integrated" ? "» HYBRID" : "",
                           act: Machine.gpu === "hybrid" || Machine.gpu === "integrated" ? () => Machine.toggleGpu() : null },
                         { label: "COLOUR", value: Machine.colourName.toUpperCase(), act: null }
                     ]

@@ -30,7 +30,10 @@
 # deferred queue"), so ROG Control's GPU page cannot switch to Hybrid here.
 # Every switch is finished by logging out and back in.
 #
-#   ultra-gpu apply hybrid|integrated   (root) the switch itself
+#   ultra-gpu apply hybrid|integrated   (root) the switch itself; to Integrated
+#                          while the session holds the dGPU (Hyprland takes it
+#                          up once it appears): done at the next boot instead
+#   ultra-gpu pending    a switch waiting for the next boot ("integrated"), or nothing
 set -euo pipefail
 
 attr() {   # attr <name>: a firmware switch's value, or nothing
@@ -58,17 +61,13 @@ set_mode() {
     local want=$1
     [[ $want == hybrid || $want == integrated ]] || { echo "ultra-gpu: hybrid or integrated" >&2; exit 2; }
     [[ $(mode) == none ]] && { note "No GPU switches on this kernel." "They need Linux 6.19 or newer: ultra-rog status"; exit 1; }
-    [[ $(mode) == "$want" ]] && exit 0
+    # (already so: nothing to do, unless a switch to Integrated is waiting
+    # and Hybrid is wanted after all: that one is called off)
+    [[ $(mode) == "$want" && -z $(cat "$pending_file" 2>/dev/null) ]] && exit 0
     local v; [[ $want == integrated ]] && v=1 || v=0
-    # the dGPU cannot be switched off under a program using it
-    if [[ $want == integrated && -e /dev/dri/nvidia-dgpu ]]; then
-        local users
-        users=$(fuser -v "$(readlink -f /dev/dri/nvidia-dgpu)" /dev/nvidia* 2>&1 | awk 'NR>1 && $NF!="" {print $NF}' | sort -u | tr '\n' ' ' || true)
-        if [[ -n ${users// /} ]]; then
-            note "The NVIDIA GPU is in use" "Close ${users% } first, then switch to Integrated."
-            exit 1
-        fi
-    fi
+    # (Hybrid already, a switch to Integrated waiting: only calling it off)
+    local calling_off=0
+    [[ $want == hybrid && $(mode) == hybrid ]] && calling_off=1
     # the switch itself, as root: asked for in a window (pkexec)
     local root=/usr/local/bin/ultra-gpu out
     if [[ $EUID -eq 0 ]]; then out=$(apply "$want" 2>&1) || { note "Could not switch to ${want^}" "$out"; exit 1; }
@@ -77,6 +76,16 @@ set_mode() {
     else
         note "Cannot switch the GPU yet." "Run ultra-update once (it installs the switch)."
         exit 1
+    fi
+    if ((calling_off)); then
+        note "Graphics: staying Hybrid" "The switch to Integrated at the next restart is called off."
+        echo "hybrid (the switch to Integrated is called off)"
+        return 0
+    fi
+    if [[ $out == *PENDING* ]]; then
+        note "Graphics: Integrated from the next restart" "The session is using the NVIDIA GPU, so it is switched off as the laptop starts again."
+        echo "integrated from the next restart (the session is using the NVIDIA GPU)"
+        return 0
     fi
     note "Graphics: ${want^}" "Log out and back in to finish switching."
     echo "$want (log out and back in to finish)"
@@ -116,13 +125,23 @@ apply() {
     [[ $EUID -eq 0 ]] || { echo "ultra-gpu apply: run as root" >&2; return 1; }
     case ${1:-} in
         hybrid)
+            rm -f "$pending_file"
             [[ $(mode) == hybrid ]] && return 0
             set_switch 0 || { echo "the firmware switch did not move (dgpu_disable=$(attr dgpu_disable))"; return 1; }
             echo 1 >/sys/bus/pci/rescan 2>/dev/null || true       # (the dGPU, back on the bus)
             ;;
         integrated)
-            [[ $(mode) == integrated ]] && return 0
-            to_integrated || return 1
+            [[ $(mode) == integrated ]] && { rm -f "$pending_file"; return 0; }
+            local r=0
+            to_integrated || r=$?
+            if ((r == 3)); then
+                # in use by the session itself (Hyprland, its helpers take the
+                # dGPU up when it appears): switched at the next boot instead
+                mkdir -p "${pending_file%/*}"; echo integrated >"$pending_file"; chmod 644 "$pending_file"
+                echo "PENDING: the dGPU is in use; Integrated from the next restart"
+                return 0
+            fi
+            ((r == 0)) || return 1
             ;;
         *) echo "ultra-gpu apply: hybrid or integrated" >&2; return 2 ;;
     esac
@@ -136,8 +155,8 @@ to_integrated() {
         users+=$(fuser "$f" 2>/dev/null || true)
     done
     if [[ -n ${users// /} ]]; then
-        echo "ultra-gpu boot: the dGPU is in use (pids:$users); left in Hybrid"
-        return 1
+        echo "ultra-gpu: the dGPU is in use (pids:$users); left in Hybrid"
+        return 3
     fi
     modprobe -r nvidia_drm nvidia_modeset nvidia_uvm nvidia 2>/dev/null || true
     if lsmod | grep -q '^nvidia '; then
@@ -160,6 +179,7 @@ to_integrated() {
 # kept by the service, which notes the second as the machine shuts down)
 started_file=/var/lib/ultra/gpu-started
 ended_file=/var/lib/ultra/gpu-ended
+pending_file=/var/lib/ultra/gpu-pending      # a switch to Integrated waiting for the next boot
 
 boot() {
     [[ $EUID -eq 0 ]] || { echo "ultra-gpu boot: run as root (the ultra-gpu-boot service does)" >&2; exit 1; }
@@ -168,6 +188,13 @@ boot() {
     started=$(cat "$started_file" 2>/dev/null || true); ended=$(cat "$ended_file" 2>/dev/null || true)
     rm -f "$ended_file"
     echo "ultra-gpu boot: woke in ${now}, the default is ${want} (the last session: ${started:-?} to ${ended:-?})"
+    # a switch to Integrated asked for in the last session (it could not be
+    # done under it): done now, whatever else
+    if [[ $(cat "$pending_file" 2>/dev/null) == integrated ]]; then
+        rm -f "$pending_file"
+        echo "ultra-gpu boot: Integrated was asked for before the restart"
+        want=integrated; started=""
+    fi
     # switched to Hybrid in the last session (the deck, ultra-gpu set)
     # and restarted to finish it: kept, this once; the boot after, Integrated
     if [[ $want == integrated && $now == hybrid && $started == integrated && $ended == hybrid ]]; then
@@ -198,6 +225,7 @@ case ${1:-get} in
     boot) boot ;;
     ended) ended ;;
     apply) apply "${2:-}" ;;
+    pending) cat "$pending_file" 2>/dev/null || true ;;
     default)
         if [[ -z ${2:-} ]]; then default_mode
         elif [[ $2 == integrated || $2 == hybrid ]]; then
@@ -205,6 +233,6 @@ case ${1:-get} in
         else echo "usage: ultra-gpu default [integrated|hybrid]" >&2; exit 2
         fi ;;
     set) set_mode "${2:-}" ;;
-    toggle) [[ $(mode) == integrated ]] && set_mode hybrid || set_mode integrated ;;
+    toggle) [[ $(mode) == integrated || -n $(cat "$pending_file" 2>/dev/null) ]] && set_mode hybrid || set_mode integrated ;;
     *) echo "usage: ultra-gpu [get|set hybrid|integrated|toggle|default [integrated|hybrid]|boot]" >&2; exit 2 ;;
 esac
