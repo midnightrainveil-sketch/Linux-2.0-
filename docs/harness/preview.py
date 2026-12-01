@@ -161,6 +161,9 @@ class Harness(QObject):
             return ("Device AA:BB:CC:00:11:22 WH-1000XM4\nDevice AA:BB:CC:00:11:33 MX Master 3\nDevice AA:BB:CC:00:11:44 Galaxy Buds\n"
                     "Device AA:BB:CC:00:11:55 AA-BB-CC-00-11-55\n--\nDevice AA:BB:CC:00:11:22 WH-1000XM4\nDevice AA:BB:CC:00:11:33 MX Master 3\n"
                     "--\nDevice AA:BB:CC:00:11:22 WH-1000XM4")
+        if name == "sh" and "password-hint" in cmd[-1]:          # the lock screen's hint (ultra-hint)
+            p = Path(self.home) / ".config/ultra/password-hint"
+            return p.read_text().splitlines()[0] if p.is_file() and p.read_text().strip() else ""
         if name == "sh" and "refreshRate" in cmd[-1]:
             return "120.00000"
         if name == "sh" and "ultra-theme list" in cmd[-1]:

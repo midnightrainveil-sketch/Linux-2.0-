@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# ultra-hint: a hint for your password, shown on the lock screen's pass after
+# three wrong keys in a row (where it says ACCESS KEY).
+#
+#   ultra-hint set "the hint"   set it (one line, up to about 40 letters show)
+#   ultra-hint show             what it is
+#   ultra-hint clear            none again
+#
+# Anyone at the lock screen can see it after three wrong tries, as on other
+# systems: make it something that reminds you, not the password itself.
+# Kept in ~/.config/ultra/password-hint (only you can read it).
+#
+# Locked out altogether? Linux has no "forgot password" (your account is on
+# this laptop, not online): see "FORGOT YOUR PASSWORD" in the organizer's
+# guide (Super + C, NOTES).
+set -euo pipefail
+file="${XDG_CONFIG_HOME:-$HOME/.config}/ultra/password-hint"
+case ${1:-show} in
+    set)
+        [[ -n ${2:-} ]] || { echo 'usage: ultra-hint set "the hint"' >&2; exit 2; }
+        mkdir -p "${file%/*}"
+        ( umask 077; printf '%s\n' "${2//$'\n'/ }" >"$file" )
+        echo "hint set: it shows on the lock screen after three wrong keys"
+        ;;
+    show) if [[ -s $file ]]; then cat "$file"; else echo "(no hint set: ultra-hint set \"...\")"; fi ;;
+    clear) rm -f "$file"; echo "no hint" ;;
+    *) echo 'usage: ultra-hint set "the hint" | show | clear' >&2; exit 2 ;;
+esac

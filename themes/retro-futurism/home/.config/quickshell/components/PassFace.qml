@@ -18,6 +18,7 @@ Item {
     property bool wrong: false                 // the key was wrong (the line shakes)
     property bool done: false                  // let in (no cursor)
     property string status: "ENTER ACCESS KEY"
+    property string keyLabel: "ACCESS KEY"     // (your password hint, after wrong keys: Lock.qml)
     property real pulse: 1                     // the dots' and the lamp's light while busy
     property string from: "LOCK\nSCREEN"      // the journey: here to the desk, or (the power widget) the desk to the lock
     property string to: "DESKTOP\nSESSION"
@@ -124,7 +125,7 @@ Item {
     Rule { x: face.dev.ax(187); y: face.dev.ay(841); width: 593 }
 
     // the access key: a dot for each key, the cursor after them
-    Glow { x: face.dev.ax(192); y: face.dev.ay(873); text: "ACCESS KEY"; font.pixelSize: 25; font.letterSpacing: 6 }
+    Glow { x: face.dev.ax(192); y: face.dev.ay(873); width: 600; elide: Text.ElideRight; text: face.keyLabel; font.pixelSize: 25; font.letterSpacing: face.keyLabel === "ACCESS KEY" ? 6 : 2 }
     Item {
         id: keyLine
         x: face.dev.ax(247); y: face.dev.ay(950)
