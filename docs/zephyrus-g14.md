@@ -92,8 +92,12 @@ on most boots, so a root service, `ultra-gpu-boot` (installed by `setup.sh`),
 switches it before the login screen. It unloads the NVIDIA driver, takes the
 dGPU off the bus, and sets `dgpu_disable` through asusd. If anything holds the
 dGPU, or the driver will not unload, it leaves Hybrid alone. Hybrid is then
-only what you choose (ROG Control's GPU page, `asusctl armoury set
-dgpu_disable 0`, the control deck). The service notes the mode as the
+only what you choose: the control deck's GPU row, or `ultra-gpu set hybrid`
+(they write the firmware switch themselves, asking your password in a
+window). ROG Control's GPU page cannot switch to Hybrid on this machine:
+asusd holds the switch back until shutdown ("queueing ... for delayed
+apply") and then drops it when ROG Control also sets the MUX it already has
+("clearing any deferred queue"). The service notes the mode as the
 machine shuts down, so a switch to Hybrid made in a session is kept through
 the restart that finishes it; the boot after that is Integrated again. To start
 every boot in Hybrid instead: `ultra-gpu default hybrid`
