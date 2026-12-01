@@ -9,13 +9,15 @@
 #                        the mode every boot starts in (integrated unless
 #                          changed); without an argument, the one set
 #   ultra-gpu boot       (root, at boot: the ultra-gpu-boot service, before
-#                          the login screen) puts the default mode in place
+#                          the login screen) puts the default mode in place;
+#                          ultra-gpu ended (as it shuts down) notes the mode
 #
 # The laptop wakes in Hybrid from most boots (the firmware's choice, or the
 # NVIDIA driver taking the dGPU first), so a root service switches it to the
 # default, Integrated, before anyone logs in. Hybrid is then only what you
-# choose (ROG Control's GPU page, asusctl, the control deck), until the next
-# boot. What it did: journalctl -b -u ultra-gpu-boot
+# choose (ROG Control's GPU page, asusctl, the control deck): chosen in a
+# session and restarted to finish it, the next boot keeps it; the boot after
+# is Integrated again. What it did: journalctl -b -u ultra-gpu-boot
 #
 # Reading needs nothing: the firmware's switches are in sysfs (asus-armoury,
 # Linux 6.19+, else the older asus-nb-wmi files). Switching goes through
@@ -149,25 +151,47 @@ to_integrated() {
     fi
 }
 
+# (the mode each session started in, and the mode the last one ended in:
+# kept by the service, which notes the second as the machine shuts down)
+started_file=/var/lib/ultra/gpu-started
+ended_file=/var/lib/ultra/gpu-ended
+
 boot() {
     [[ $EUID -eq 0 ]] || { echo "ultra-gpu boot: run as root (the ultra-gpu-boot service does)" >&2; exit 1; }
-    local want now
+    local want now started ended
     want=$(default_mode); now=$(mode)
-    echo "ultra-gpu boot: woke in ${now}, the default is ${want}"
-    [[ $want == integrated && $now == hybrid ]] || exit 0
-    to_integrated || exit 0
-    # (if something puts it back by itself, say what: then it is that one)
-    sleep 5
-    now=$(mode)
-    if [[ $now != integrated ]]; then
-        echo "ultra-gpu boot: something switched it back to ${now} within seconds (asusd? journalctl -b -u asusd); trying once more"
-        to_integrated || true
+    started=$(cat "$started_file" 2>/dev/null || true); ended=$(cat "$ended_file" 2>/dev/null || true)
+    rm -f "$ended_file"
+    echo "ultra-gpu boot: woke in ${now}, the default is ${want} (the last session: ${started:-?} to ${ended:-?})"
+    # switched to Hybrid in the last session (ROG Control, asusctl, the deck)
+    # and restarted to finish it: kept, this once; the boot after, Integrated
+    if [[ $want == integrated && $now == hybrid && $started == integrated && $ended == hybrid ]]; then
+        echo "ultra-gpu boot: Hybrid was chosen before the restart: kept for this session"
+        mkdir -p "${started_file%/*}"; echo "$now" >"$started_file"
+        exit 0
     fi
+    if [[ $want == integrated && $now == hybrid ]] && to_integrated; then
+        # (if something puts it back by itself, say what: then it is that one)
+        sleep 5
+        now=$(mode)
+        if [[ $now != integrated ]]; then
+            echo "ultra-gpu boot: something switched it back to ${now} within seconds (asusd? journalctl -b -u asusd); trying once more"
+            to_integrated || true
+        fi
+    fi
+    mkdir -p "${started_file%/*}"; mode >"$started_file"
+}
+
+# (as the machine shuts down: the mode this session ended in)
+ended() {
+    [[ $EUID -eq 0 ]] || exit 0
+    mkdir -p "${ended_file%/*}"; mode >"$ended_file"
 }
 
 case ${1:-get} in
     get) mode ;;
     boot) boot ;;
+    ended) ended ;;
     default)
         if [[ -z ${2:-} ]]; then default_mode
         elif [[ $2 == integrated || $2 == hybrid ]]; then

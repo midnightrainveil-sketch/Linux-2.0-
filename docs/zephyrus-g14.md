@@ -93,7 +93,9 @@ switches it before the login screen. It unloads the NVIDIA driver, takes the
 dGPU off the bus, and sets `dgpu_disable` through asusd. If anything holds the
 dGPU, or the driver will not unload, it leaves Hybrid alone. Hybrid is then
 only what you choose (ROG Control's GPU page, `asusctl armoury set
-dgpu_disable 0`, the control deck) and lasts until the next boot. To start
+dgpu_disable 0`, the control deck). The service notes the mode as the
+machine shuts down, so a switch to Hybrid made in a session is kept through
+the restart that finishes it; the boot after that is Integrated again. To start
 every boot in Hybrid instead: `ultra-gpu default hybrid`
 (`ultra-gpu default integrated` to go back). What it did at the last boot:
 `journalctl -b -u ultra-gpu-boot`.
@@ -160,7 +162,7 @@ height, which the record column uses as breathing room.
   `ultra-rog calm` stops the switching instead. Both stop ROG Control's
   notifications and its background copy.
 - Graphics: Integrated at every boot (`ultra-gpu-boot`, see above); Hybrid
-  when you switch to it, until the next boot. In Hybrid the screen runs on
+  when you switch to it, kept through the restart that finishes the switch. In Hybrid the screen runs on
   the iGPU (the MUX stays there) and the dGPU wakes for whatever asks for it
   (`prime-run`, games), then powers off again. `ultra-rog gpu` installs the
   driver with headers for every kernel you have (linux-lts needs

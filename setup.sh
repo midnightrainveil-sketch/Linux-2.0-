@@ -371,7 +371,8 @@ if [[ $model == *Zephyrus*G14* || $model == *GA403* ]]; then
     fi
     # every boot starts in Integrated (the firmware mostly wakes it in
     # Hybrid): a root service switches it before the login screen; Hybrid
-    # only when chosen (ROG Control, asusctl), until the next boot.
+    # only when chosen (ROG Control, asusctl), kept through the restart that
+    # finishes it (the service notes the mode at shutdown), then Integrated.
     # (its own copy in /usr/local/bin: root runs nothing from your home)
     gpu_unit='[Unit]
 Description=ultra: the graphics mode every boot starts in (ultra-gpu default)
@@ -380,7 +381,9 @@ Before=display-manager.service greetd.service
 
 [Service]
 Type=oneshot
+RemainAfterExit=yes
 ExecStart=/usr/local/bin/ultra-gpu boot
+ExecStop=/usr/local/bin/ultra-gpu ended
 TimeoutStartSec=60
 
 [Install]
