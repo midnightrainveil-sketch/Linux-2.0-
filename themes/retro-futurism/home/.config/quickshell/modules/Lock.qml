@@ -41,16 +41,6 @@ Scope {
 
     property string buffer: ""
     property string verdict: ""        // "", "ok", "wrong"
-    // wrong keys in a row; from the third, your password hint shows on the
-    // pass (ultra-hint: ~/.config/ultra/password-hint), if you set one
-    property int misses: 0
-    property string hint: ""
-    readonly property bool showHint: misses >= 3 && hint !== ""
-    Process {
-        id: hintReader
-        command: ["sh", "-c", "head -c 200 \"${XDG_CONFIG_HOME:-$HOME/.config}/ultra/password-hint\" 2>/dev/null | head -n 1"]
-        stdout: StdioCollector { onStreamFinished: room.hint = text.trim() }
-    }
     property bool busy: false
     property bool awake: false         // the pass is out
     property bool leaving: false       // let in: on the way to the desk
@@ -103,8 +93,6 @@ Scope {
             return;
         }
         reset();
-        misses = 0;
-        hintReader.running = true;
         sessionLock.locked = true;
     }
     function wake(): void { if (!leaving) awake = true; }
@@ -165,12 +153,9 @@ Scope {
             room.busy = false;
             if (result === PamResult.Success) {
                 room.verdict = "ok";
-                room.misses = 0;
                 letIn.start();
             } else {
                 room.verdict = "wrong";
-                room.misses++;
-                if (room.misses === 3 && room.hint === "") hintReader.running = true;
                 room.buffer = "";
             }
         }
@@ -462,7 +447,6 @@ Scope {
                         wrong: room.verdict === "wrong"
                         done: room.verdict === "ok"
                         pulse: pulse.level
-                        keyLabel: room.showHint ? "HINT  ·  " + room.hint : "ACCESS KEY"
                         status: room.verdict === "ok" ? "BOARDING"
                             : room.busy ? "CHECKING"
                             : room.verdict === "wrong" ? "ACCESS DENIED"

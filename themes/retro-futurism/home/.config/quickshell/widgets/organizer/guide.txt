@@ -114,7 +114,6 @@ ultra-boot              boot splash (quiet / loud), power button, panel
 ultra-tune / ultra-memory   small tunings, compressed swap (on, off, status)
 ultra-mic               a clearer microphone (tone, check, test)
 ultra-volume-swipe      the four-finger volume (status: can it read the touchpad?)
-ultra-hint              a hint for your password on the lock screen (set "...", show, clear)
 ultra-layout            save / restore the open windows
 ultra-screenshot        region, window, screen
 ultra-tapes             the cassettes (library, start, stop)
@@ -124,21 +123,6 @@ ultra-card              the terminal's greeting
 ultra-rim               the window rims' plugin (build, status)
 ultra-ros               ROS in a container (rviz, a robot's IP; check ROBOT when RViz shows nothing)
 qs log                  the shell's messages, when something misbehaves
-
-
-━━ FORGOT YOUR PASSWORD ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-Linux has no "forgot password" button: your account lives on this laptop, not online, so nothing can reset it from the lock screen. The same password also unlocks sudo.
-
-A hint helps you remember: ultra-hint set "something that reminds you" (never the password itself). After three wrong keys on the lock screen it shows on the pass, where it says ACCESS KEY. Anyone at the lock screen can see it then.
-
-Locked out altogether: a new password from a USB stick.
-    1. Boot the Arch Linux USB stick (F2 or Esc at the ROG logo for the boot menu).
-    2. lsblk -f                     find your Linux partition (ext4 or btrfs, the large one)
-    3. mount /dev/nvme0n1pN /mnt    that partition (btrfs: mount -o subvol=@ /dev/nvme0n1pN /mnt)
-    4. arch-chroot /mnt passwd YOURNAME     your user name (the PASSENGER on the lock screen); type the new password twice
-    5. reboot, and take the stick out.
-If the disk itself is encrypted (a passphrase asked before the boot screen), that passphrase cannot be recovered: only your own backup of it helps.
 
 
 ━━ SETTINGS ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━

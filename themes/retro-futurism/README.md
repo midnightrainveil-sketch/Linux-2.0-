@@ -107,10 +107,6 @@ Gadgets in steel, cream and sage with e-ink screens.
   keys and the meters too). The rest are placeholders (their mock-up)
   until made.
 
-- **A password hint** (`ultra-hint set "..."`): after three wrong keys on the
-  lock screen it shows on the pass, where it says ACCESS KEY. Linux has no
-  "forgot password"; the organizer's guide has the way back in with a USB
-  stick.
 - **Starting and shutting down** show the theme's own page
   (`system/plymouth`, drawn by `tools/make_splash.py`; put in place by the
   core's `ultra-boot quiet`), the lock screen going on: the station platform
