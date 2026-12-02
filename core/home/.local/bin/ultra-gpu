@@ -21,8 +21,9 @@
 #
 # Reading needs nothing: the firmware's switches are in sysfs (asus-armoury,
 # Linux 6.19+, else the older asus-nb-wmi files). Switching writes the switch
-# itself, as root (a password asked in a window: pkexec, the copy in
-# /usr/local/bin that setup.sh installs), as supergfxctl did: to Hybrid, the
+# itself, as root (pkexec, the copy in /usr/local/bin that setup.sh installs,
+# with a polkit rule letting the person at the laptop do it without a
+# password), as supergfxctl did: to Hybrid, the
 # dGPU switched on and looked for again; to Integrated, its driver unloaded
 # and the dGPU taken off first (not while a program uses it). Not through
 # asusd: it holds a GPU switch back until the next shutdown, and drops it
@@ -72,7 +73,14 @@ set_mode() {
     local root=/usr/local/bin/ultra-gpu out
     if [[ $EUID -eq 0 ]]; then out=$(apply "$want" 2>&1) || { note "Could not switch to ${want^}" "$out"; exit 1; }
     elif [[ -x $root ]] && command -v pkexec >/dev/null 2>&1; then
-        out=$(pkexec "$root" apply "$want" 2>&1) || { note "Could not switch to ${want^}" "${out:-cancelled}"; echo "$out" >&2; exit 1; }
+        if ! out=$(pkexec "$root" apply "$want" 2>&1); then
+            if [[ $out == *"Not authorized"* ]]; then
+                note "Could not switch to ${want^}" "Not allowed yet: run ultra-update once (it lets you switch without a password)."
+            else
+                note "Could not switch to ${want^}" "${out:-cancelled}"
+            fi
+            echo "$out" >&2; exit 1
+        fi
     else
         note "Cannot switch the GPU yet." "Run ultra-update once (it installs the switch)."
         exit 1

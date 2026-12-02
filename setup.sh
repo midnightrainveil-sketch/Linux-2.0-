@@ -388,13 +388,28 @@ TimeoutStartSec=60
 
 [Install]
 WantedBy=multi-user.target'
+    # switching from the control deck (pkexec ultra-gpu apply): allowed without
+    # a password for the person at the laptop (an administrator, in its
+    # session), for this one root-owned program only; it switches the GPU and
+    # nothing else (a password window needs the polkit agent, which a session
+    # does not always have)
+    gpu_rule='// ultra (setup.sh): the GPU switch (ultra-gpu, root-owned) for the person at the laptop
+polkit.addRule(function (action, subject) {
+    if (action.id == "org.freedesktop.policykit.exec" &&
+        action.lookup("program") == "/usr/local/bin/ultra-gpu" &&
+        subject.local && subject.active && subject.isInGroup("wheel")) {
+        return polkit.Result.YES;
+    }
+});'
     if ! cmp -s "$bin/ultra-gpu" /usr/local/bin/ultra-gpu \
         || [[ $(cat /etc/systemd/system/ultra-gpu-boot.service 2>/dev/null) != "$gpu_unit" ]] \
+        || [[ $(sudo cat /etc/polkit-1/rules.d/49-ultra-gpu.rules 2>/dev/null) != "$gpu_rule" ]] \
         || ! systemctl is-enabled --quiet ultra-gpu-boot.service 2>/dev/null; then
         say "Zephyrus G14: every boot starts in Integrated graphics (ultra-gpu default)"
         sudo install -Dm755 "$bin/ultra-gpu" /usr/local/bin/ultra-gpu \
         && printf '%s\n' "$gpu_unit" | sudo install -Dm644 /dev/stdin /etc/systemd/system/ultra-gpu-boot.service \
         && { [[ -f /etc/ultra/gpu-default ]] || echo integrated | sudo install -Dm644 /dev/stdin /etc/ultra/gpu-default; } \
+        && printf '%s\n' "$gpu_rule" | sudo install -Dm644 /dev/stdin /etc/polkit-1/rules.d/49-ultra-gpu.rules \
         && sudo systemctl daemon-reload && sudo systemctl enable ultra-gpu-boot.service \
         || warn "the boot-time graphics mode was not set up; see docs/zephyrus-g14.md"
     fi
